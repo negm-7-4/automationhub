@@ -1,0 +1,130 @@
+# ---------------------------------------------------------------------------
+# AutomationHub AI — full local stack
+# Postgres + Redis + n8n (automation engine) + API + Web + Nginx proxy
+# Usage:  cp .env.example .env  &&  docker compose up --build
+# Then open http://localhost:8080 (app) and http://localhost:5678 (n8n).
+# Create an n8n API key (n8n UI → Settings → n8n API), put it in .env as
+# N8N_API_KEY, and restart the `api` service.
+# ---------------------------------------------------------------------------
+name: automationhub
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: automationhub
+      POSTGRES_PASSWORD: automationhub
+      POSTGRES_DB: automationhub
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U automationhub -d automationhub']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      N8N_PUBLIC_API_DISABLED: 'false'
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-local-dev-n8n-encryption-key-change-me}
+      WEBHOOK_URL: http://localhost:5678/
+      GENERIC_TIMEZONE: UTC
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: automationhub
+      DB_POSTGRESDB_USER: automationhub
+      DB_POSTGRESDB_PASSWORD: automationhub
+      DB_POSTGRESDB_SCHEMA: n8n
+    ports:
+      - '5678:5678'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      API_URL: http://localhost:8080
+      WEB_URL: http://localhost:8080
+      DATABASE_URL: postgresql://automationhub:automationhub@postgres:5432/automationhub?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-me-32-characters-min}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-change-me-32-characters-min}
+      COOKIE_SECRET: ${COOKIE_SECRET:-local-dev-cookie-secret}
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      N8N_BASE_URL: http://n8n:5678
+      N8N_API_KEY: ${N8N_API_KEY:-}
+      N8N_WEBHOOK_URL: http://n8n:5678
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    expose:
+      - '4000'
+    ports:
+      - '4000:4000'
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Same-origin: the nginx proxy serves the API under /api.
+        VITE_API_URL: ''
+        VITE_SOCKET_URL: ''
+    restart: unless-stopped
+    depends_on:
+      - api
+    expose:
+      - '80'
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    ports:
+      - '8080:80'
+    volumes:
+      - ./docker/nginx.proxy.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  postgres_data:
+  redis_data:
+  n8n_data:

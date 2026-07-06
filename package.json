@@ -1,0 +1,52 @@
+{
+  "name": "automationhub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AutomationHub AI — Workflow Automation SaaS powered by self-hosted n8n",
+  "license": "MIT",
+  "author": "Mohamed Negm <mohammednegm11234@gmail.com>",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "packageManager": "npm@11.8.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\" --ignore-path .gitignore",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\" --ignore-path .gitignore",
+    "db:generate": "npm run db:generate --workspace @automationhub/api",
+    "db:migrate": "npm run db:migrate --workspace @automationhub/api",
+    "db:deploy": "npm run db:deploy --workspace @automationhub/api",
+    "db:seed": "npm run db:seed --workspace @automationhub/api",
+    "db:studio": "npm run db:studio --workspace @automationhub/api",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.6.0",
+    "@commitlint/config-conventional": "^19.6.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.3.0",
+    "prettier": "^3.4.2",
+    "turbo": "^2.3.3",
+    "typescript": "5.7.3"
+  },
+  "overrides": {
+    "typescript": "5.7.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,mjs}": [
+      "prettier --write"
+    ]
+  }
+}

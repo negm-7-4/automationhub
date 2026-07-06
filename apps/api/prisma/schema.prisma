@@ -1,0 +1,467 @@
+// ---------------------------------------------------------------------------
+// AutomationHub AI — Prisma schema (PostgreSQL)
+// Multi-tenant: Organization is the tenant root; every tenant-scoped row carries
+// organizationId and is filtered by the Prisma tenant extension.
+// Soft delete: deletedAt on user-facing aggregates (User, Organization, Project,
+// Workflow). Optimistic locking: version on Workflow. JSONB for workflow graphs.
+// Enums are kept 1:1 with packages/shared/src/enums.ts.
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  REVOKED
+}
+
+enum WorkflowStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ERROR
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  CANCELED
+  WAITING
+  RETRYING
+}
+
+enum ExecutionMode {
+  MANUAL
+  TRIGGER
+  WEBHOOK
+  SCHEDULE
+  RETRY
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  TEAM
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+enum ConnectionStatus {
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+enum OAuthProvider {
+  GOOGLE
+  GITHUB
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  passwordHash  String? // null for OAuth-only accounts
+  avatarUrl     String?
+  emailVerified Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  oauthAccounts OAuthAccount[]
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+  teamMembers   TeamMember[]
+  auditLogs     AuditLog[]     @relation("AuditActor")
+  apiKeys       ApiKey[]       @relation("ApiKeyCreator")
+  invitesSent   Invitation[]   @relation("InvitedBy")
+
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model OAuthAccount {
+  id                String        @id @default(cuid())
+  userId            String
+  provider          OAuthProvider
+  providerAccountId String
+  createdAt         DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  memberships  Membership[]
+  invitations  Invitation[]
+  teams        Team[]
+  projects     Project[]
+  folders      Folder[]
+  workflows    Workflow[]
+  executions   Execution[]
+  webhooks     Webhook[]
+  secrets      Secret[]
+  apiKeys      ApiKey[]
+  connections  Connection[]
+  auditLogs    AuditLog[]
+  subscription Subscription?
+
+  @@index([deletedAt])
+  @@map("organizations")
+}
+
+model Membership {
+  id             String         @id @default(cuid())
+  userId         String
+  organizationId String
+  role           MembershipRole @default(MEMBER)
+  createdAt      DateTime       @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@map("memberships")
+}
+
+model Invitation {
+  id             String           @id @default(cuid())
+  organizationId String
+  email          String
+  role           MembershipRole   @default(MEMBER)
+  token          String           @unique
+  status         InvitationStatus @default(PENDING)
+  invitedById    String
+  expiresAt      DateTime
+  createdAt      DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User         @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, email])
+  @@index([organizationId])
+  @@map("invitations")
+}
+
+model Team {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      TeamMember[]
+
+  @@index([organizationId])
+  @@map("teams")
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  teamId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([userId])
+  @@map("team_members")
+}
+
+// ---------------------------------------------------------------------------
+// Workspace tree
+// ---------------------------------------------------------------------------
+
+model Project {
+  id             String    @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  color          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  folders      Folder[]
+  workflows    Workflow[]
+
+  @@index([organizationId, deletedAt])
+  @@map("projects")
+}
+
+model Folder {
+  id             String   @id @default(cuid())
+  organizationId String
+  projectId      String
+  parentId       String?
+  name           String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent       Folder?      @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children     Folder[]     @relation("FolderTree")
+  workflows    Workflow[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@map("folders")
+}
+
+// ---------------------------------------------------------------------------
+// Automation
+// ---------------------------------------------------------------------------
+
+model Workflow {
+  id              String         @id @default(cuid())
+  organizationId  String
+  projectId       String
+  folderId        String?
+  name            String
+  description     String?
+  status          WorkflowStatus @default(DRAFT)
+  active          Boolean        @default(false)
+  n8nWorkflowId   String? // id returned by n8n after sync
+  graph           Json           @default("{\"nodes\":[],\"connections\":{}}")
+  version         Int            @default(1)
+  lastExecutionAt DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folder       Folder?           @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  versions     WorkflowVersion[]
+  executions   Execution[]
+  webhooks     Webhook[]
+
+  @@index([organizationId, deletedAt])
+  @@index([projectId])
+  @@index([status])
+  @@index([n8nWorkflowId])
+  @@map("workflows")
+}
+
+model WorkflowVersion {
+  id          String   @id @default(cuid())
+  workflowId  String
+  version     Int
+  graph       Json
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, version])
+  @@index([workflowId])
+  @@map("workflow_versions")
+}
+
+model Execution {
+  id             String          @id @default(cuid())
+  organizationId String
+  workflowId     String
+  n8nExecutionId String?
+  status         ExecutionStatus @default(PENDING)
+  mode           ExecutionMode   @default(MANUAL)
+  startedAt      DateTime        @default(now())
+  finishedAt     DateTime?
+  durationMs     Int?
+  error          String?
+  data           Json? // trimmed execution payload / node results
+  retryOfId      String?
+  createdAt      DateTime        @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflow     Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, startedAt])
+  @@index([workflowId, startedAt])
+  @@index([status])
+  @@index([n8nExecutionId])
+  @@map("executions")
+}
+
+model Webhook {
+  id             String   @id @default(cuid())
+  organizationId String
+  workflowId     String
+  path           String   @unique
+  token          String   @unique
+  method         String   @default("POST")
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflow     Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([workflowId])
+  @@map("webhooks")
+}
+
+// ---------------------------------------------------------------------------
+// Secrets, API keys, connections
+// ---------------------------------------------------------------------------
+
+model Secret {
+  id             String   @id @default(cuid())
+  organizationId String
+  key            String
+  ciphertext     String // AES-256-GCM ciphertext (base64)
+  iv             String // base64
+  authTag        String // base64
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, key])
+  @@index([organizationId])
+  @@map("secrets")
+}
+
+model ApiKey {
+  id             String    @id @default(cuid())
+  organizationId String
+  name           String
+  hash           String    @unique // argon2 hash of the raw token
+  prefix         String // first chars for display / lookup
+  lastUsedAt     DateTime?
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("ApiKeyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([prefix])
+  @@map("api_keys")
+}
+
+model Connection {
+  id             String           @id @default(cuid())
+  organizationId String
+  name           String
+  connectorId    String
+  status         ConnectionStatus @default(CONNECTED)
+  ciphertext     String
+  iv             String
+  authTag        String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("connections")
+}
+
+// ---------------------------------------------------------------------------
+// Billing + audit
+// ---------------------------------------------------------------------------
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  organizationId       String             @unique
+  plan                 PlanTier           @default(FREE)
+  status               SubscriptionStatus @default(ACTIVE)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?
+  action         String
+  targetType     String
+  targetId       String?
+  targetName     String?
+  metadata       Json?
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@map("audit_logs")
+}

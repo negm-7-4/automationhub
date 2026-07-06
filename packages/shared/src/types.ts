@@ -1,0 +1,162 @@
+// ---------------------------------------------------------------------------
+// API response DTO shapes. These are the serialized contracts the web client
+// consumes; the API maps Prisma models to these (never leaking secret fields).
+// ---------------------------------------------------------------------------
+import type {
+  ConnectionStatus,
+  ExecutionMode,
+  ExecutionStatus,
+  MembershipRole,
+  PlanTier,
+  SubscriptionStatus,
+  WorkflowStatus,
+} from './enums';
+
+export interface UserDto {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
+export interface AuthTokensDto {
+  accessToken: string;
+  /** Seconds until the access token expires. */
+  expiresIn: number;
+}
+
+export interface AuthResultDto extends AuthTokensDto {
+  user: UserDto;
+  organization: OrganizationDto;
+}
+
+export interface OrganizationDto {
+  id: string;
+  name: string;
+  slug: string;
+  role: MembershipRole;
+  plan: PlanTier;
+  createdAt: string;
+}
+
+export interface MembershipDto {
+  id: string;
+  role: MembershipRole;
+  user: UserDto;
+  createdAt: string;
+}
+
+export interface ProjectDto {
+  id: string;
+  name: string;
+  description: string | null;
+  color: string | null;
+  workflowCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FolderDto {
+  id: string;
+  name: string;
+  projectId: string;
+  parentId: string | null;
+  createdAt: string;
+}
+
+export interface WorkflowDto {
+  id: string;
+  name: string;
+  description: string | null;
+  status: WorkflowStatus;
+  projectId: string;
+  folderId: string | null;
+  n8nWorkflowId: string | null;
+  version: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+  lastExecutionAt: string | null;
+}
+
+export interface ExecutionDto {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  status: ExecutionStatus;
+  mode: ExecutionMode;
+  durationMs: number | null;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+  n8nExecutionId: string | null;
+}
+
+export interface SecretDto {
+  id: string;
+  key: string;
+  description: string | null;
+  /** Masked preview only — plaintext never leaves the server. */
+  preview: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApiKeyDto {
+  id: string;
+  name: string;
+  prefix: string;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  /** Full plaintext token — returned ONLY once, at creation time. */
+  token?: string;
+}
+
+export interface ConnectionDto {
+  id: string;
+  name: string;
+  connectorId: string;
+  status: ConnectionStatus;
+  createdAt: string;
+}
+
+export interface SubscriptionDto {
+  plan: PlanTier;
+  status: SubscriptionStatus;
+  currentPeriodEnd: string | null;
+}
+
+export interface DashboardStatsDto {
+  workflowCount: number;
+  activeWorkflowCount: number;
+  executionCount: number;
+  successCount: number;
+  failureCount: number;
+  successRate: number;
+  failureRate: number;
+  avgDurationMs: number;
+  executionsToday: number;
+}
+
+export interface ExecutionTrendPointDto {
+  date: string;
+  success: number;
+  failed: number;
+}
+
+export interface ActivityDto {
+  id: string;
+  action: string;
+  actorName: string;
+  targetType: string;
+  targetName: string | null;
+  createdAt: string;
+}
+
+export interface ApiErrorDto {
+  statusCode: number;
+  message: string | string[];
+  error: string;
+}
