@@ -28,12 +28,19 @@ failures, retries) and streams live status to the UI over WebSockets.
 | **n8n engine**    | Full CRUD sync, activate/deactivate, webhook triggers, execution polling via BullMQ, retries           |
 | **Executions**    | History, duration, logs, failure tracking, retry, real-time status via Socket.IO                       |
 | **Security**      | AES-256-GCM secrets, hashed API keys, Helmet, CORS, rate limiting, Zod env validation                  |
+| **Builder**       | Visual React Flow canvas — 37+ connector palette, drag/connect/configure, undo/redo, auto-layout, AI generate |
+| **AI assistant**  | Generate & explain workflows via OpenAI / Claude / Gemini (deterministic template fallback, usage tracking)   |
+| **Marketplace**   | Curated templates + team-published workflows; one-click instantiate into any project                          |
+| **Billing**       | Stripe Checkout + Customer Portal + signature-verified webhooks; live usage vs plan limits                    |
+| **Notifications** | Persistent + realtime (socket) notifications with bell, toasts, read state                                    |
+| **Observability** | Prometheus /metrics, OTel tracing, Sentry, Grafana + Loki compose profile                                     |
 | **Dashboard**     | Usage stats, success/failure rates, avg duration, 14-day trend chart, recent activity                  |
 | **UX**            | Dark/light mode, command palette (⌘K), skeletons, empty states, Framer Motion, WCAG-minded             |
 
-> **Phase 1 scope.** This is a complete, green vertical slice (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
-> The visual node canvas (React Flow), the full connector implementations, AI agents/RAG, the
-> marketplace, and Stripe billing are scaffolded in the schema and planned for Phase 2+.
+> **Phase 2 shipped.** Visual builder (React Flow), AI assistant (OpenAI/Claude/Gemini), marketplace
+> & templates, Stripe billing, realtime notifications, workflow versioning + restore, audit log
+> viewer, public landing page, and an opt-in observability stack (Prometheus/Grafana/Loki/OTel/
+> Sentry) — all quality gates green.
 
 ## 🏗️ Monorepo layout
 
@@ -65,6 +72,17 @@ docker compose up --build
 - API docs (Swagger): **http://localhost:4000/api/docs**
 
 **Demo account** (after `npm run db:seed`): `demo@automationhub.ai` / `Demo1234!`
+
+## 🔭 Observability (opt-in)
+
+```bash
+# Prometheus + Grafana (:3001, admin/admin) + Loki + OTel collector
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 \
+  docker compose --profile observability up --build
+```
+
+- Prometheus: **http://localhost:9090** · Grafana: **http://localhost:3001** (provisioned dashboard)
+- Raw metrics: **http://localhost:4000/api/metrics**
 
 ## 🧑‍💻 Local development
 
@@ -100,6 +118,8 @@ All gates are green and enforced in [CI](.github/workflows/ci.yml).
 - [Architecture](docs/ARCHITECTURE.md) — modules, data model, n8n integration, request flow
 - [Environment variables](docs/ENVIRONMENT.md)
 - [Deployment](docs/DEPLOYMENT.md) — Docker, Railway, Vercel
+- [ADRs](docs/ADR.md) — key architecture decisions
+- [Changelog](CHANGELOG.md)
 
 ## 📄 License
 

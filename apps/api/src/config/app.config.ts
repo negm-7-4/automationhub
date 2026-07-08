@@ -35,4 +35,14 @@ export class AppConfig {
   get n8nConfigured(): boolean {
     return Boolean(this.get('N8N_API_KEY'));
   }
+
+  get stripeEnabled(): boolean {
+    return Boolean(this.get('STRIPE_SECRET_KEY'));
+  }
+
+  get aiEnabled(): boolean {
+    return Boolean(
+      this.get('ANTHROPIC_API_KEY') || this.get('OPENAI_API_KEY') || this.get('GEMINI_API_KEY'),
+    );
+  }
 }

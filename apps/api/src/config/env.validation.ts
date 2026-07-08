@@ -33,6 +33,24 @@ export const envSchema = z.object({
   N8N_BASE_URL: z.string().url().default('http://localhost:5678'),
   N8N_API_KEY: z.string().default(''),
   N8N_WEBHOOK_URL: z.string().url().default('http://localhost:5678'),
+
+  // --- Billing (optional; billing endpoints 503 gracefully when unset) ------
+  STRIPE_SECRET_KEY: z.string().default(''),
+  STRIPE_WEBHOOK_SECRET: z.string().default(''),
+  STRIPE_PRICE_PRO: z.string().default(''),
+  STRIPE_PRICE_TEAM: z.string().default(''),
+
+  // --- AI (optional; deterministic template fallback when no key) -----------
+  OPENAI_API_KEY: z.string().default(''),
+  ANTHROPIC_API_KEY: z.string().default(''),
+  GEMINI_API_KEY: z.string().default(''),
+  AI_PROVIDER: z.enum(['', 'openai', 'anthropic', 'gemini']).default(''),
+
+  // --- Observability (optional; no-ops when unset) --------------------------
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default(''),
+  OTEL_SERVICE_NAME: z.string().default('automationhub-api'),
+  SENTRY_DSN: z.string().default(''),
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
 });
 
 export type Env = z.infer<typeof envSchema>;

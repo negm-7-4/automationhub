@@ -4,9 +4,12 @@ import { Topbar } from './topbar';
 import { CommandPalette } from '@/components/command-palette';
 import { FullPageSpinner } from '@/components/ui/spinner';
 import { useAuthStore } from '@/stores/auth.store';
+import { useNotificationSocket } from '@/hooks/use-notifications';
 
 export function ProtectedLayout() {
   const status = useAuthStore((s) => s.status);
+  // Live notification toasts + cache refresh for the whole authenticated app.
+  useNotificationSocket();
 
   if (status === 'idle') return <FullPageSpinner />;
   if (status !== 'authenticated') return <Navigate to="/login" replace />;

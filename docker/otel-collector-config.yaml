@@ -1,0 +1,24 @@
+# OpenTelemetry Collector: receives OTLP traces from the API and logs them.
+# Swap the `logging` exporter for Jaeger/Tempo/vendor endpoints in production.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 5s
+
+exporters:
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

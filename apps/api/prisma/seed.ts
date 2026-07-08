@@ -119,6 +119,44 @@ async function main(): Promise<void> {
     },
   });
 
+  // Publish one workflow as a team template so the marketplace shows community items.
+  await prisma.workflow.update({
+    where: { id: `${project.id}-wf-0` },
+    data: { published: true, publishedAt: new Date() },
+  });
+
+  // Demo notifications for the bell + notifications page.
+  const notificationCount = await prisma.notification.count({
+    where: { organizationId: organization.id },
+  });
+  if (notificationCount === 0) {
+    await prisma.notification.createMany({
+      data: [
+        {
+          organizationId: organization.id,
+          type: 'WORKFLOW_ACTIVATED',
+          title: 'Workflow activated',
+          message: '"AI Content Generation" is now live and listening for triggers.',
+          level: 'success',
+        },
+        {
+          organizationId: organization.id,
+          type: 'EXECUTION_FAILED',
+          title: 'Execution failed',
+          message: 'Workflow "AI Content Generation" failed: rate limit exceeded',
+          level: 'error',
+        },
+        {
+          organizationId: organization.id,
+          type: 'SYSTEM',
+          title: 'Welcome to AutomationHub',
+          message: 'Explore the marketplace to create your first automation in one click.',
+          level: 'info',
+        },
+      ],
+    });
+  }
+
   console.log('Seed complete.');
   console.log(`  Demo login: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
 }

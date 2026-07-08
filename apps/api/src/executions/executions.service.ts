@@ -8,6 +8,8 @@ import {
   ExecutionStatus,
   type ExecutionQuery,
   type ExecutionDto,
+  NotificationLevel,
+  NotificationType,
   type Paginated,
   type RunWorkflowInput,
   TERMINAL_EXECUTION_STATUSES,
@@ -17,6 +19,8 @@ import { AuditService } from '../common/audit/audit.service';
 import { buildPage, toSkipTake } from '../common/utils/query.util';
 import { N8nClient } from '../n8n/n8n.client';
 import type { N8nExecution } from '../n8n/n8n.types';
+import { NotificationsService } from '../notifications/notifications.service';
+import { recordExecutionMetric } from '../observability/execution-metrics';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { toExecutionDto } from './execution.mapper';
 import { EXECUTION_MONITOR_QUEUE, type MonitorJobData } from './executions.constants';
@@ -30,6 +34,7 @@ export class ExecutionsService {
     private readonly n8n: N8nClient,
     private readonly realtime: RealtimeGateway,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
     @InjectQueue(EXECUTION_MONITOR_QUEUE) private readonly monitorQueue: Queue<MonitorJobData>,
   ) {}
 
@@ -248,6 +253,26 @@ export class ExecutionsService {
       : await this.prisma.execution.create({
           data: { organizationId, workflowId, mode: ExecutionMode.TRIGGER, ...data },
         });
+
+    recordExecutionMetric(saved.status as ExecutionStatus, saved.mode as ExecutionMode);
+
+    // Notify on a NEW failure (transition into FAILED), not on every poll.
+    const becameFailed =
+      saved.status === ExecutionStatus.FAILED &&
+      (!existing || existing.status !== ExecutionStatus.FAILED);
+    if (becameFailed) {
+      const workflow = await this.prisma.workflow.findUnique({
+        where: { id: workflowId },
+        select: { name: true },
+      });
+      await this.notifications.create({
+        organizationId,
+        type: NotificationType.EXECUTION_FAILED,
+        title: 'Execution failed',
+        message: `Workflow "${workflow?.name ?? workflowId}" failed${error ? `: ${error}` : ''}`,
+        level: NotificationLevel.ERROR,
+      });
+    }
 
     this.emit(organizationId, saved);
     return saved;

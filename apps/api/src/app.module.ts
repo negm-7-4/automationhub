@@ -21,6 +21,11 @@ import { ApiKeysModule } from './api-keys/api-keys.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { HealthModule } from './health/health.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { MarketplaceModule } from './marketplace/marketplace.module';
+import { BillingModule } from './billing/billing.module';
+import { AiModule } from './ai/ai.module';
+import { ObservabilityModule } from './observability/observability.module';
 
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -72,6 +77,11 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     ConnectionsModule,
     DashboardModule,
     HealthModule,
+    NotificationsModule,
+    MarketplaceModule,
+    BillingModule,
+    AiModule,
+    ObservabilityModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

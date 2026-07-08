@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateWorkflowInput, UpdateWorkflowInput, WorkflowDto } from '@automationhub/shared';
+import type {
+  CreateWorkflowInput,
+  UpdateWorkflowInput,
+  WorkflowDto,
+  WorkflowVersionDto,
+} from '@automationhub/shared';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -64,5 +69,41 @@ export function useDeleteWorkflow() {
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/workflows/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: key(orgId) }),
+  });
+}
+
+export function useWorkflowVersions(id: string) {
+  const orgId = useAuthStore((s) => s.activeOrgId);
+  return useQuery({
+    queryKey: ['workflow-versions', orgId, id],
+    queryFn: () => api.get<WorkflowVersionDto[]>(`/workflows/${id}/versions`),
+    enabled: Boolean(orgId && id),
+  });
+}
+
+export function useRestoreWorkflowVersion(id: string) {
+  const qc = useQueryClient();
+  const orgId = useAuthStore((s) => s.activeOrgId);
+  return useMutation({
+    mutationFn: (version: number) =>
+      api.post<WorkflowDto>(`/workflows/${id}/versions/${version}/restore`, {}),
+    onSuccess: (data) => {
+      qc.setQueryData(['workflow', orgId, id], data);
+      void qc.invalidateQueries({ queryKey: ['workflow-versions', orgId, id] });
+      void qc.invalidateQueries({ queryKey: ['workflow-graph', orgId, id] });
+    },
+  });
+}
+
+export function usePublishWorkflow(id: string) {
+  const qc = useQueryClient();
+  const orgId = useAuthStore((s) => s.activeOrgId);
+  return useMutation({
+    mutationFn: (publish: boolean) =>
+      api.post<WorkflowDto>(`/marketplace/${publish ? 'publish' : 'unpublish'}/${id}`, {}),
+    onSuccess: (data) => {
+      qc.setQueryData(['workflow', orgId, id], data);
+      void qc.invalidateQueries({ queryKey: ['marketplace', orgId] });
+    },
   });
 }

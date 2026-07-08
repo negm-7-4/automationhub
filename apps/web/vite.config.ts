@@ -35,6 +35,7 @@ const config: VitestConfig = {
           motion: ['framer-motion'],
           query: ['@tanstack/react-query'],
           charts: ['recharts'],
+          builder: ['@xyflow/react', '@dagrejs/dagre'],
           realtime: ['socket.io-client'],
           forms: ['react-hook-form', '@hookform/resolvers', 'zod'],
           icons: ['lucide-react'],

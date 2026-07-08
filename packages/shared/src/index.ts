@@ -13,3 +13,8 @@ export * from './schemas/execution';
 export * from './schemas/secret';
 export * from './schemas/api-key';
 export * from './schemas/connection';
+export * from './schemas/marketplace';
+export * from './schemas/version';
+export * from './schemas/ai';
+export * from './schemas/billing';
+export * from './schemas/notification';

@@ -314,6 +314,18 @@ export const CONNECTORS: readonly ConnectorDefinition[] = [
 ];
 
 export const CONNECTOR_IDS = CONNECTORS.map((c) => c.id);
+
+export const CONNECTOR_CATEGORIES = [
+  'ai',
+  'communication',
+  'productivity',
+  'developer',
+  'commerce',
+  'database',
+  'storage',
+  'marketing',
+  'core',
+] as const satisfies readonly ConnectorCategory[];
 export type ConnectorId = (typeof CONNECTORS)[number]['id'];
 
 export function getConnector(id: string): ConnectorDefinition | undefined {

@@ -1,3 +1,8 @@
+// Telemetry must initialize before Nest/express are loaded so OTel can patch them.
+import { startTelemetry } from './observability/telemetry';
+
+startTelemetry();
+
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
@@ -15,6 +20,8 @@ import { TenantContextService } from './prisma/tenant-context.service';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    // Keep the raw request body available for Stripe webhook signature checks.
+    rawBody: true,
   });
 
   const config = app.get(AppConfig);

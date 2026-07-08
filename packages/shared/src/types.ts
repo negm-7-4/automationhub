@@ -11,6 +11,7 @@ import type {
   SubscriptionStatus,
   WorkflowStatus,
 } from './enums';
+import type { WorkflowGraph } from './schemas/workflow';
 
 export interface UserDto {
   id: string;
@@ -159,4 +160,87 @@ export interface ApiErrorDto {
   statusCode: number;
   message: string | string[];
   error: string;
+}
+
+// --- Phase 2 DTOs -----------------------------------------------------------
+
+export interface MarketplaceItemDto {
+  /** Curated items use the WORKFLOW_TYPES id; community items the workflow id. */
+  id: string;
+  source: 'curated' | 'community';
+  name: string;
+  description: string | null;
+  connectors: string[];
+  nodeCount: number;
+  /** Publisher org name — community items only. */
+  publisherName: string | null;
+  publishedAt: string | null;
+}
+
+export interface WorkflowVersionDto {
+  id: string;
+  version: number;
+  nodeCount: number;
+  createdByName: string | null;
+  createdAt: string;
+  /** True when this snapshot is the live workflow version. */
+  isCurrent: boolean;
+}
+
+export interface NotificationDto {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  level: 'info' | 'success' | 'warning' | 'error';
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationListDto {
+  items: NotificationDto[];
+  unreadCount: number;
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface BillingUsageDto {
+  workflows: { used: number; limit: number };
+  executionsThisMonth: { used: number; limit: number };
+  members: { used: number; limit: number };
+  secrets: { used: number; limit: number };
+}
+
+export interface BillingInfoDto {
+  plan: PlanTier;
+  status: SubscriptionStatus;
+  currentPeriodEnd: string | null;
+  /** Whether Stripe is configured server-side (checkout/portal available). */
+  stripeEnabled: boolean;
+  usage: BillingUsageDto;
+}
+
+export interface CheckoutSessionDto {
+  url: string;
+}
+
+export interface AiGenerateResultDto {
+  graph: WorkflowGraph;
+  provider: string;
+  summary: string;
+}
+
+export interface AiExplainResultDto {
+  explanation: string;
+  provider: string;
+}
+
+export interface AiUsageDto {
+  provider: string;
+  operation: string;
+  inputTokens: number;
+  outputTokens: number;
+  createdAt: string;
 }

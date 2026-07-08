@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -18,6 +19,8 @@ import {
   importWorkflowSchema,
   type ImportWorkflowInput,
   MembershipRole,
+  restoreWorkflowVersionSchema,
+  type RestoreWorkflowVersionInput,
   updateWorkflowSchema,
   type UpdateWorkflowInput,
 } from '@automationhub/shared';
@@ -121,5 +124,44 @@ export class WorkflowsController {
     @Param('id') id: string,
   ) {
     return this.workflows.remove(org.organizationId, user.id, id);
+  }
+
+  // --- versions --------------------------------------------------------------
+
+  @Get(':id/versions')
+  @ApiOperation({ summary: 'List version snapshots (newest first)' })
+  listVersions(@CurrentOrg() org: OrgContext, @Param('id') id: string) {
+    return this.workflows.listVersions(org.organizationId, id);
+  }
+
+  @Get(':id/versions/:version')
+  @ApiOperation({ summary: 'Get the graph snapshot of a version' })
+  getVersion(
+    @CurrentOrg() org: OrgContext,
+    @Param('id') id: string,
+    @Param('version', ParseIntPipe) version: number,
+  ) {
+    return this.workflows.getVersionGraph(org.organizationId, id, version);
+  }
+
+  @Post(':id/versions/:version/restore')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RolesGuard)
+  @Roles(MembershipRole.ADMIN)
+  @ApiOperation({ summary: 'Restore a snapshot as a new version' })
+  restoreVersion(
+    @CurrentOrg() org: OrgContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('version', ParseIntPipe) version: number,
+    @Body(new ZodValidationPipe(restoreWorkflowVersionSchema)) dto: RestoreWorkflowVersionInput,
+  ) {
+    return this.workflows.restoreVersion(
+      org.organizationId,
+      user.id,
+      id,
+      version,
+      dto.expectedVersion,
+    );
   }
 }

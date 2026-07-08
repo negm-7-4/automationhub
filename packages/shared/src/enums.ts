@@ -88,6 +88,12 @@ export const AuditAction = {
   WORKFLOW_ACTIVATED: 'WORKFLOW_ACTIVATED',
   WORKFLOW_DEACTIVATED: 'WORKFLOW_DEACTIVATED',
   WORKFLOW_DELETED: 'WORKFLOW_DELETED',
+  WORKFLOW_PUBLISHED: 'WORKFLOW_PUBLISHED',
+  WORKFLOW_UNPUBLISHED: 'WORKFLOW_UNPUBLISHED',
+  WORKFLOW_RESTORED: 'WORKFLOW_RESTORED',
+  TEMPLATE_USED: 'TEMPLATE_USED',
+  AI_WORKFLOW_GENERATED: 'AI_WORKFLOW_GENERATED',
+  SUBSCRIPTION_CHANGED: 'SUBSCRIPTION_CHANGED',
   EXECUTION_RETRIED: 'EXECUTION_RETRIED',
   SECRET_CREATED: 'SECRET_CREATED',
   SECRET_DELETED: 'SECRET_DELETED',
@@ -107,3 +113,36 @@ export const PLAN_LIMITS: Record<
   PRO: { workflows: 50, executionsPerMonth: 50_000, members: 15, secrets: 100 },
   TEAM: { workflows: 500, executionsPerMonth: 1_000_000, members: 100, secrets: 1_000 },
 };
+
+/** Display pricing (USD/month) — the billing source of truth is Stripe prices. */
+export const PLAN_PRICING: Record<PlanTier, number> = {
+  FREE: 0,
+  PRO: 29,
+  TEAM: 99,
+};
+
+export const NotificationType = {
+  EXECUTION_FAILED: 'EXECUTION_FAILED',
+  WORKFLOW_ACTIVATED: 'WORKFLOW_ACTIVATED',
+  MEMBER_INVITED: 'MEMBER_INVITED',
+  SUBSCRIPTION_CHANGED: 'SUBSCRIPTION_CHANGED',
+  SYSTEM: 'SYSTEM',
+} as const;
+export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
+
+export const NotificationLevel = {
+  INFO: 'info',
+  SUCCESS: 'success',
+  WARNING: 'warning',
+  ERROR: 'error',
+} as const;
+export type NotificationLevel = (typeof NotificationLevel)[keyof typeof NotificationLevel];
+
+export const AiProvider = {
+  OPENAI: 'openai',
+  ANTHROPIC: 'anthropic',
+  GEMINI: 'gemini',
+  /** Deterministic template-based generation when no API key is configured. */
+  FALLBACK: 'fallback',
+} as const;
+export type AiProvider = (typeof AiProvider)[keyof typeof AiProvider];

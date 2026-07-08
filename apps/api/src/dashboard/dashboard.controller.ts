@@ -26,7 +26,11 @@ export class DashboardController {
   }
 
   @Get('activity')
-  activity(@CurrentOrg() org: OrgContext) {
-    return this.dashboard.activity(org.organizationId);
+  activity(@CurrentOrg() org: OrgContext, @Query('limit') limit?: string) {
+    const parsed = Number(limit);
+    return this.dashboard.activity(
+      org.organizationId,
+      Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 100) : 12,
+    );
   }
 }

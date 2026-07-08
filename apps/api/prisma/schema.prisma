@@ -106,6 +106,7 @@ model User {
   auditLogs     AuditLog[]     @relation("AuditActor")
   apiKeys       ApiKey[]       @relation("ApiKeyCreator")
   invitesSent   Invitation[]   @relation("InvitedBy")
+  notifications Notification[]
 
   @@index([deletedAt])
   @@map("users")
@@ -165,8 +166,10 @@ model Organization {
   secrets      Secret[]
   apiKeys      ApiKey[]
   connections  Connection[]
-  auditLogs    AuditLog[]
-  subscription Subscription?
+  auditLogs     AuditLog[]
+  subscription  Subscription?
+  notifications Notification[]
+  aiUsage       AiUsage[]
 
   @@index([deletedAt])
   @@map("organizations")
@@ -290,6 +293,8 @@ model Workflow {
   n8nWorkflowId   String? // id returned by n8n after sync
   graph           Json           @default("{\"nodes\":[],\"connections\":{}}")
   version         Int            @default(1)
+  published       Boolean        @default(false)
+  publishedAt     DateTime?
   lastExecutionAt DateTime?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
@@ -303,6 +308,7 @@ model Workflow {
   webhooks     Webhook[]
 
   @@index([organizationId, deletedAt])
+  @@index([organizationId, published])
   @@index([projectId])
   @@index([status])
   @@index([n8nWorkflowId])
@@ -445,6 +451,41 @@ model Subscription {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("subscriptions")
+}
+
+model Notification {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String? // null = broadcast to the whole organization
+  type           String
+  title          String
+  message        String
+  level          String   @default("info")
+  read           Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, read, createdAt])
+  @@index([userId])
+  @@map("notifications")
+}
+
+model AiUsage {
+  id             String   @id @default(cuid())
+  organizationId String
+  provider       String
+  model          String
+  operation      String // generate-workflow | explain-workflow
+  inputTokens    Int      @default(0)
+  outputTokens   Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@map("ai_usage")
 }
 
 model AuditLog {

@@ -10,6 +10,8 @@ import {
   type InviteMemberInput,
   MembershipRole,
   type MembershipDto,
+  NotificationLevel,
+  NotificationType,
   type OrganizationDto,
   PlanTier,
   type UpdateMemberRoleInput,
@@ -17,6 +19,7 @@ import {
 } from '@automationhub/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../common/audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { OrgContext } from '../common/types/request-context';
 import { toOrganizationDto, toUserDto } from '../common/mappers/user.mapper';
 import { uniqueSlug } from '../common/utils/slug.util';
@@ -27,6 +30,7 @@ export class OrganizationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Create an additional organization owned by the current user. */
@@ -122,6 +126,13 @@ export class OrganizationsService {
       targetName: input.email,
       organizationId: org.organizationId,
       actorId,
+    });
+    await this.notifications.create({
+      organizationId: org.organizationId,
+      type: NotificationType.MEMBER_INVITED,
+      title: 'Member invited',
+      message: `${input.email} was invited as ${input.role}.`,
+      level: NotificationLevel.INFO,
     });
     return {
       id: invitation.id,

@@ -1,12 +1,24 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Workflow, Activity, Settings, Plug } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Workflow,
+  Activity,
+  Settings,
+  Plug,
+  Store,
+  CreditCard,
+  ScrollText,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/workflows', label: 'Workflows', icon: Workflow },
   { to: '/executions', label: 'Executions', icon: Activity },
+  { to: '/marketplace', label: 'Marketplace', icon: Store },
   { to: '/connections', label: 'Connections', icon: Plug },
+  { to: '/audit', label: 'Audit log', icon: ScrollText },
+  { to: '/billing', label: 'Billing', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

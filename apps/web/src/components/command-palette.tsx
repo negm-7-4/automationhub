@@ -1,7 +1,19 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Command } from 'cmdk';
-import { LayoutDashboard, Workflow, Activity, Settings, Plug, Moon, Sun } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Workflow,
+  Activity,
+  Settings,
+  Plug,
+  Moon,
+  Sun,
+  Store,
+  CreditCard,
+  Bell,
+  ScrollText,
+} from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { useUiStore } from '@/stores/ui.store';
 
@@ -32,7 +44,11 @@ export function CommandPalette() {
     { label: 'Dashboard', icon: LayoutDashboard, action: () => go('/dashboard') },
     { label: 'Workflows', icon: Workflow, action: () => go('/workflows') },
     { label: 'Executions', icon: Activity, action: () => go('/executions') },
+    { label: 'Marketplace', icon: Store, action: () => go('/marketplace') },
     { label: 'Connections', icon: Plug, action: () => go('/connections') },
+    { label: 'Notifications', icon: Bell, action: () => go('/notifications') },
+    { label: 'Audit log', icon: ScrollText, action: () => go('/audit') },
+    { label: 'Billing', icon: CreditCard, action: () => go('/billing') },
     { label: 'Settings', icon: Settings, action: () => go('/settings') },
   ];
 

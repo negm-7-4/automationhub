@@ -11,11 +11,14 @@ import {
   AuditAction,
   type CreateWorkflowInput,
   type ImportWorkflowInput,
+  NotificationLevel,
+  NotificationType,
   PlanTier,
   PLAN_LIMITS,
   type UpdateWorkflowInput,
   type WorkflowDto,
   type WorkflowGraph,
+  type WorkflowVersionDto,
   WorkflowStatus,
   workflowGraphSchema,
 } from '@automationhub/shared';
@@ -23,8 +26,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../common/audit/audit.service';
 import { notDeleted } from '../common/utils/query.util';
 import { N8nClient } from '../n8n/n8n.client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { toWorkflowDto } from './workflow.mapper';
+import { toWorkflowVersionDto } from './version.mapper';
 import { buildTemplateGraph } from './template.util';
 
 @Injectable()
@@ -36,6 +41,7 @@ export class WorkflowsService {
     private readonly n8n: N8nClient,
     private readonly realtime: RealtimeGateway,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async list(organizationId: string, projectId?: string): Promise<WorkflowDto[]> {
@@ -199,6 +205,13 @@ export class WorkflowsService {
       organizationId,
       actorId,
     });
+    await this.notifications.create({
+      organizationId,
+      type: NotificationType.WORKFLOW_ACTIVATED,
+      title: 'Workflow activated',
+      message: `"${workflow.name}" is now live and listening for triggers.`,
+      level: NotificationLevel.SUCCESS,
+    });
     return toWorkflowDto(workflow);
   }
 
@@ -248,6 +261,90 @@ export class WorkflowsService {
       organizationId,
       actorId,
     });
+  }
+
+  // --- versions --------------------------------------------------------------
+
+  async listVersions(organizationId: string, id: string): Promise<WorkflowVersionDto[]> {
+    const workflow = await this.require(organizationId, id);
+    const versions = await this.prisma.workflowVersion.findMany({
+      where: { workflowId: workflow.id },
+      orderBy: { version: 'desc' },
+    });
+    const creatorIds = [...new Set(versions.map((v) => v.createdById).filter(Boolean))] as string[];
+    const creators = creatorIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: creatorIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const names = new Map(creators.map((u) => [u.id, u.name]));
+    return versions.map((v) =>
+      toWorkflowVersionDto(
+        v,
+        workflow.version,
+        v.createdById ? (names.get(v.createdById) ?? null) : null,
+      ),
+    );
+  }
+
+  async getVersionGraph(
+    organizationId: string,
+    id: string,
+    version: number,
+  ): Promise<WorkflowGraph> {
+    const workflow = await this.require(organizationId, id);
+    const snapshot = await this.prisma.workflowVersion.findUnique({
+      where: { workflowId_version: { workflowId: workflow.id, version } },
+    });
+    if (!snapshot) throw new NotFoundException('Version not found');
+    return this.parseGraph(snapshot.graph);
+  }
+
+  /** Restore a snapshot as a NEW version (history is append-only). */
+  async restoreVersion(
+    organizationId: string,
+    actorId: string,
+    id: string,
+    version: number,
+    expectedVersion?: number,
+  ): Promise<WorkflowDto> {
+    const graph = await this.getVersionGraph(organizationId, id, version);
+    const restored = await this.update(organizationId, actorId, id, { graph, expectedVersion });
+    await this.audit.record({
+      action: AuditAction.WORKFLOW_RESTORED,
+      targetType: 'Workflow',
+      targetId: id,
+      targetName: restored.name,
+      organizationId,
+      actorId,
+      metadata: { restoredFromVersion: version },
+    });
+    return restored;
+  }
+
+  // --- marketplace publishing -------------------------------------------------
+
+  async setPublished(
+    organizationId: string,
+    actorId: string,
+    id: string,
+    published: boolean,
+  ): Promise<WorkflowDto> {
+    const workflow = await this.require(organizationId, id);
+    const updated = await this.prisma.workflow.update({
+      where: { id: workflow.id },
+      data: { published, publishedAt: published ? new Date() : null },
+    });
+    await this.audit.record({
+      action: published ? AuditAction.WORKFLOW_PUBLISHED : AuditAction.WORKFLOW_UNPUBLISHED,
+      targetType: 'Workflow',
+      targetId: id,
+      targetName: workflow.name,
+      organizationId,
+      actorId,
+    });
+    return toWorkflowDto(updated);
   }
 
   // --- helpers -------------------------------------------------------------

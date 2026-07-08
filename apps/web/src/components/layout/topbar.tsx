@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { NotificationsBell } from '@/components/notifications-bell';
 import { initials } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore } from '@/stores/ui.store';
@@ -62,6 +63,7 @@ export function Topbar() {
           <span className="hidden sm:inline">Search</span>
           <kbd className="hidden rounded border bg-muted px-1.5 text-[10px] sm:inline">⌘K</kbd>
         </Button>
+        <NotificationsBell />
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
