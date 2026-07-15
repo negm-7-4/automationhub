@@ -59,6 +59,11 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
             password: url.password || undefined,
             db: url.pathname.length > 1 ? Number(url.pathname.slice(1)) || 0 : 0,
             maxRetriesPerRequest: null,
+            // Boot even when Redis is briefly unavailable: connect lazily and
+            // cap reconnection backoff so a missing Redis never crashes the API.
+            enableOfflineQueue: true,
+            lazyConnect: true,
+            retryStrategy: (times: number) => Math.min(times * 500, 5_000),
           },
         };
       },

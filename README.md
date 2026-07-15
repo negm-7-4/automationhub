@@ -71,8 +71,6 @@ docker compose up --build
 - n8n: **http://localhost:5678** → Settings → **n8n API** → create a key → set `N8N_API_KEY` in `.env` → `docker compose up -d api`
 - API docs (Swagger): **http://localhost:4000/api/docs**
 
-**Demo account** (after `npm run db:seed`): `demo@automationhub.ai` / `Demo1234!`
-
 ## 🔭 Observability (opt-in)
 
 ```bash
@@ -85,16 +83,26 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 \
 - Raw metrics: **http://localhost:4000/api/metrics**
 
 ## 🧑‍💻 Local development
+Follow these steps in order:
 
 ```bash
-npm install                 # install the workspace
-npm run db:generate         # generate the Prisma client
-# start Postgres + Redis + n8n only:
+# 1. Install dependencies
+npm install
+
+# 2. Start database and other services
 docker compose up -d postgres redis n8n
-npm run db:migrate          # apply migrations
-npm run db:seed             # demo data
-npm run dev                 # api (:4000) + web (:5173) via Turborepo
+
+# 3. Apply database migrations (creates tables)
+npx dotenv -- npm run db:migrate
+
+# 4. Seed the database with demo data
+npx dotenv -- npm run db:seed
+
+# 5. Start the development servers
+npm run dev                 # Starts both api (:4000) and web (:5173). Must be run from the project root.
 ```
+
+**Demo account** (after seeding): `demo@automationhub.ai` / `Demo1234!`
 
 ## ✅ Quality gates
 

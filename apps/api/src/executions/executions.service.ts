@@ -196,11 +196,17 @@ export class ExecutionsService {
     n8nWorkflowId: string | null,
     executionId: string,
   ): Promise<void> {
-    await this.monitorQueue.add(
-      'poll',
-      { organizationId, workflowId, n8nWorkflowId, executionId, polls: 0 },
-      { removeOnComplete: true, removeOnFail: true },
-    );
+    // Best-effort: a queue outage (e.g. Redis down) must not fail the run/retry
+    // request. The execution row is already persisted; monitoring degrades only.
+    try {
+      await this.monitorQueue.add(
+        'poll',
+        { organizationId, workflowId, n8nWorkflowId, executionId, polls: 0 },
+        { removeOnComplete: true, removeOnFail: true },
+      );
+    } catch (err) {
+      this.logger.warn(`Could not enqueue monitor for ${executionId}: ${(err as Error).message}`);
+    }
   }
 
   /**
