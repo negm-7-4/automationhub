@@ -30,3 +30,18 @@ export const refreshSchema = z.object({
   refreshToken: z.string().min(1).optional(),
 });
 export type RefreshInput = z.infer<typeof refreshSchema>;
+
+/** One-time TOTP code from an authenticator app. */
+export const mfaCodeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app'),
+});
+export type MfaCodeInput = z.infer<typeof mfaCodeSchema>;
+
+/** Second step of a login that requires MFA. */
+export const mfaVerifySchema = mfaCodeSchema.extend({
+  mfaToken: z.string().min(1),
+});
+export type MfaVerifyInput = z.infer<typeof mfaVerifySchema>;

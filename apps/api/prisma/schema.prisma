@@ -95,6 +95,8 @@ model User {
   passwordHash  String? // null for OAuth-only accounts
   avatarUrl     String?
   emailVerified Boolean   @default(false)
+  totpEnabled   Boolean   @default(false)
+  totpSecret    Json? // AES-256-GCM EncryptedPayload {ciphertext, iv, authTag}
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   deletedAt     DateTime?

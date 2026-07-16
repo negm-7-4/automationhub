@@ -45,6 +45,80 @@ jobs:
       - name: Build
         run: npm run build
 
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    needs: quality
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: automationhub
+          POSTGRES_PASSWORD: automationhub
+          POSTGRES_DB: automationhub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U automationhub"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      HUSKY: 0
+      NODE_ENV: development
+      PORT: 4000
+      API_URL: http://localhost:4000
+      WEB_URL: http://localhost:5173
+      DATABASE_URL: postgresql://automationhub:automationhub@localhost:5432/automationhub?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-automationhub-0123456789abcdef
+      JWT_REFRESH_SECRET: ci-refresh-secret-automationhub-0123456789abcdef
+      JWT_ACCESS_TTL: 900
+      JWT_REFRESH_TTL: 1209600
+      COOKIE_SECRET: ci-cookie-secret
+      SECRET_ENCRYPTION_KEY: 2b60c0bf41401df4e29d5c56df84620e50dda5bcf2d2bfd30c6295bbc6b94b59
+      N8N_BASE_URL: http://localhost:5678
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.pw-browsers
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run db:generate
+
+      - name: Build shared packages
+        run: npm run build --workspace @automationhub/shared
+
+      - name: Migrate and seed the database
+        run: npm run db:deploy && npm run db:seed
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+
+      - name: Start API
+        run: |
+          npm run build --workspace @automationhub/api
+          node apps/api/dist/main.js &
+          npx --yes wait-on -t 60000 http://localhost:4000/api/health
+
+      - name: Run E2E suite
+        run: npm run test:e2e --workspace @automationhub/web
+
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/test-results
+          retention-days: 7
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest

@@ -16,6 +16,12 @@ import {
   type AuthResultDto,
   loginSchema,
   type LoginInput,
+  type MfaChallengeDto,
+  type MfaSetupDto,
+  mfaCodeSchema,
+  type MfaCodeInput,
+  mfaVerifySchema,
+  type MfaVerifyInput,
   registerSchema,
   type RegisterInput,
 } from '@automationhub/shared';
@@ -25,6 +31,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import type { AuthenticatedUser, RequestWithContext } from '../common/types/request-context';
 import { AuthService, type OAuthProfile } from './auth.service';
+import { MfaService } from './mfa.service';
 import { TokenService } from './token.service';
 import { GithubOAuthGuard, GoogleOAuthGuard } from './guards/oauth.guards';
 
@@ -36,6 +43,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly tokens: TokenService,
+    private readonly mfa: MfaService,
     private readonly config: AppConfig,
   ) {}
 
@@ -59,9 +67,50 @@ export class AuthController {
     @Body(new ZodValidationPipe(loginSchema)) dto: LoginInput,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthResultDto> {
+  ): Promise<AuthResultDto | MfaChallengeDto> {
     const result = await this.auth.login(dto, this.meta(req));
+    if ('mfaRequired' in result) return result;
     return this.respondWithSession(res, result);
+  }
+
+  @Public()
+  @Post('mfa/verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Complete an MFA login challenge with a TOTP code' })
+  async mfaVerify(
+    @Body(new ZodValidationPipe(mfaVerifySchema)) dto: MfaVerifyInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResultDto> {
+    const result = await this.auth.verifyMfa(dto, this.meta(req));
+    return this.respondWithSession(res, result);
+  }
+
+  @Post('mfa/setup')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Generate a TOTP secret for the current user' })
+  mfaSetup(@CurrentUser() user: AuthenticatedUser): Promise<MfaSetupDto> {
+    return this.mfa.setup(user.id);
+  }
+
+  @Post('mfa/enable')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Confirm the TOTP secret and switch MFA on' })
+  async mfaEnable(
+    @Body(new ZodValidationPipe(mfaCodeSchema)) dto: MfaCodeInput,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.mfa.enable(user.id, dto.code);
+  }
+
+  @Post('mfa/disable')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Switch MFA off with a valid TOTP code' })
+  async mfaDisable(
+    @Body(new ZodValidationPipe(mfaCodeSchema)) dto: MfaCodeInput,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.mfa.disable(user.id, dto.code);
   }
 
   @Public()

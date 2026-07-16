@@ -18,7 +18,22 @@ export interface UserDto {
   email: string;
   name: string;
   avatarUrl: string | null;
+  totpEnabled: boolean;
   createdAt: string;
+}
+
+/** Returned by login instead of tokens when the account has MFA enabled. */
+export interface MfaChallengeDto {
+  mfaRequired: true;
+  /** Short-lived token proving the password step succeeded. */
+  mfaToken: string;
+}
+
+export interface MfaSetupDto {
+  /** Base32 secret for manual entry into an authenticator app. */
+  secret: string;
+  /** otpauth:// URI for QR provisioning. */
+  otpauthUrl: string;
 }
 
 export interface AuthTokensDto {
@@ -230,6 +245,15 @@ export interface AiGenerateResultDto {
   graph: WorkflowGraph;
   provider: string;
   summary: string;
+}
+
+/** One retrieval hit from the workspace knowledge base (RAG). */
+export interface KnowledgeMatchDto {
+  id: string;
+  kind: 'connector' | 'template' | 'workflow';
+  title: string;
+  snippet: string;
+  score: number;
 }
 
 export interface AiExplainResultDto {

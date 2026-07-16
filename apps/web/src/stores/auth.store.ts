@@ -21,6 +21,8 @@ interface AuthState {
   /** After bootstrapping from /auth/me. */
   setProfile: (data: { user: UserDto; organizations: OrganizationDto[] }) => void;
   setAccessToken: (token: string | null) => void;
+  /** Merge fields into the current user (e.g. after toggling MFA). */
+  patchUser: (patch: Partial<UserDto>) => void;
   setActiveOrg: (id: string) => void;
   setUnauthenticated: () => void;
   clear: () => void;
@@ -51,6 +53,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setAccessToken: (accessToken) => set({ accessToken }),
+
+  patchUser: (patch) => {
+    const user = get().user;
+    if (user) set({ user: { ...user, ...patch } });
+  },
 
   setActiveOrg: (id) => {
     localStorage.setItem(ACTIVE_ORG_KEY, id);

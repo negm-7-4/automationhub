@@ -48,7 +48,7 @@ API validates via a `ZodValidationPipe`; the web forms validate with the same sc
 **Status:** Accepted (2026-07-07)
 
 `Workflow.graph` stores the n8n wire format directly (`nodes[]` with `position: [x, y]` tuples,
-`connections` keyed by source node *name*). The React Flow builder converts to/from its own model
+`connections` keyed by source node _name_). The React Flow builder converts to/from its own model
 through a pure adapter (`graph-adapter.ts`) covered by round-trip tests. Storing n8n's format means
 imports/exports and the n8n sync never need translation; the UI pays the (small) adapter cost.
 

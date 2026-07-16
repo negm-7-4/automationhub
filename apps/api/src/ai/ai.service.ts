@@ -15,6 +15,7 @@ import { AppConfig } from '../config/app.config';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../common/audit/audit.service';
 import { buildTemplateGraph } from '../workflows/template.util';
+import { KnowledgeService } from './knowledge.service';
 import type { AiCompletionProvider } from './providers/provider.types';
 import { AnthropicProvider } from './providers/anthropic.provider';
 import { GeminiProvider } from './providers/gemini.provider';
@@ -35,6 +36,7 @@ export class AiService {
     private readonly config: AppConfig,
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly knowledge: KnowledgeService,
   ) {}
 
   /** Resolve the active provider; null means fallback (no keys configured). */
@@ -63,7 +65,11 @@ export class AiService {
 
     if (provider) {
       try {
-        const completion = await provider.complete(GENERATE_SYSTEM, prompt);
+        // RAG: ground the model in this workspace's connectors, templates and
+        // existing workflows so it reuses known node types and conventions.
+        const context = await this.knowledge.contextFor(organizationId, prompt);
+        const grounded = context ? `${context}\n\nRequest: ${prompt}` : prompt;
+        const completion = await provider.complete(GENERATE_SYSTEM, grounded);
         const graph = this.parseGraph(completion.text);
         await this.trackUsage(
           organizationId,
@@ -139,27 +145,10 @@ export class AiService {
 
   // --- internals ---------------------------------------------------------------
 
-  /** Deterministic generation: best-matching curated template by keyword overlap. */
+  /** Deterministic generation: best template via the BM25 knowledge index. */
   private fallbackGenerate(prompt: string): AiGenerateResultDto {
-    const words = new Set(
-      prompt
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter((w) => w.length > 2),
-    );
-    let best = WORKFLOW_TYPES[0];
-    let bestScore = -1;
-    for (const template of WORKFLOW_TYPES) {
-      const haystack =
-        `${template.id} ${template.name} ${template.description} ${template.connectors.join(' ')}`
-          .toLowerCase()
-          .split(/[^a-z0-9]+/);
-      const score = haystack.reduce((acc, w) => acc + (words.has(w) ? 1 : 0), 0);
-      if (score > bestScore) {
-        bestScore = score;
-        best = template;
-      }
-    }
+    const bestId = this.knowledge.bestTemplate(prompt);
+    const best = WORKFLOW_TYPES.find((t) => t.id === bestId) ?? WORKFLOW_TYPES[0];
     const graph = buildTemplateGraph(best.id);
     return {
       graph,

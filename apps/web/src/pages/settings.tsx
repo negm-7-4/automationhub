@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Copy, KeyRound, Plus, Trash2, Users } from 'lucide-react';
-import type { ApiKeyDto } from '@automationhub/shared';
+import { useEffect, useState } from 'react';
+import { Copy, KeyRound, Plus, ShieldCheck, ShieldOff, Trash2, Users } from 'lucide-react';
+import QRCode from 'qrcode';
+import type { ApiKeyDto, MfaSetupDto } from '@automationhub/shared';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,6 +30,8 @@ import {
   useRevokeApiKey,
   useSecrets,
 } from '@/hooks/use-settings';
+import { useMfaDisable, useMfaEnable, useMfaSetup } from '@/hooks/use-auth';
+import { useAuthStore } from '@/stores/auth.store';
 
 export function SettingsPage() {
   return (
@@ -39,6 +42,7 @@ export function SettingsPage() {
           <TabsTrigger value="secrets">Secrets</TabsTrigger>
           <TabsTrigger value="api-keys">API keys</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
+          <TabsTrigger value="security">Security</TabsTrigger>
         </TabsList>
         <TabsContent value="secrets">
           <SecretsSection />
@@ -48,6 +52,9 @@ export function SettingsPage() {
         </TabsContent>
         <TabsContent value="members">
           <MembersSection />
+        </TabsContent>
+        <TabsContent value="security">
+          <SecuritySection />
         </TabsContent>
       </Tabs>
     </div>
@@ -305,6 +312,191 @@ function MembersSection() {
           </div>
         )}
       </CardContent>
+    </Card>
+  );
+}
+
+function SecuritySection() {
+  const user = useAuthStore((s) => s.user);
+  const setup = useMfaSetup();
+  const enable = useMfaEnable();
+  const disable = useMfaDisable();
+  const [pending, setPending] = useState<MfaSetupDto | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [disableOpen, setDisableOpen] = useState(false);
+
+  useEffect(() => {
+    if (!pending) {
+      setQrDataUrl(null);
+      return;
+    }
+    QRCode.toDataURL(pending.otpauthUrl, { margin: 1, width: 192 })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(null));
+  }, [pending]);
+
+  const startSetup = async () => {
+    try {
+      setPending(await setup.mutateAsync());
+      setCode('');
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Failed to start MFA setup');
+    }
+  };
+
+  const confirmEnable = async () => {
+    try {
+      await enable.mutateAsync(code);
+      toast.success('Two-factor authentication enabled');
+      setPending(null);
+      setCode('');
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Invalid code');
+    }
+  };
+
+  const confirmDisable = async () => {
+    try {
+      await disable.mutateAsync(code);
+      toast.success('Two-factor authentication disabled');
+      setDisableOpen(false);
+      setCode('');
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Invalid code');
+    }
+  };
+
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            {user?.totpEnabled ? (
+              <ShieldCheck className="mt-0.5 h-5 w-5 text-emerald-500" />
+            ) : (
+              <ShieldOff className="mt-0.5 h-5 w-5 text-muted-foreground" />
+            )}
+            <div>
+              <p className="text-sm font-medium">Two-factor authentication (TOTP)</p>
+              <p className="text-xs text-muted-foreground">
+                {user?.totpEnabled
+                  ? 'Enabled — a 6-digit code is required at every sign-in.'
+                  : 'Protect your account with an authenticator app (Google Authenticator, 1Password, Authy…).'}
+              </p>
+            </div>
+          </div>
+          {user?.totpEnabled ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setCode('');
+                setDisableOpen(true);
+              }}
+            >
+              Disable
+            </Button>
+          ) : (
+            <Button size="sm" onClick={startSetup} disabled={setup.isPending}>
+              {setup.isPending && <Spinner />}
+              Enable 2FA
+            </Button>
+          )}
+        </div>
+      </CardContent>
+
+      <Dialog open={Boolean(pending)} onOpenChange={(v) => !v && setPending(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Set up two-factor authentication</DialogTitle>
+            <DialogDescription>
+              Scan the QR code with your authenticator app, then enter the 6-digit code to confirm.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-4">
+            {qrDataUrl ? (
+              <img src={qrDataUrl} alt="TOTP QR code" className="rounded-lg border p-1" />
+            ) : (
+              <Skeleton className="h-48 w-48" />
+            )}
+            <div className="w-full space-y-1">
+              <p className="text-xs text-muted-foreground">Or enter the secret manually:</p>
+              <div className="flex items-center gap-2 rounded-md border bg-muted/40 p-2">
+                <code className="flex-1 break-all font-mono text-xs">{pending?.secret}</code>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Copy secret"
+                  onClick={() => {
+                    if (pending?.secret) {
+                      void navigator.clipboard.writeText(pending.secret);
+                      toast.success('Secret copied');
+                    }
+                  }}
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="w-full space-y-1.5">
+              <Label htmlFor="mfa-enable-code">Confirmation code</Label>
+              <Input
+                id="mfa-enable-code"
+                inputMode="numeric"
+                placeholder="123456"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPending(null)}>
+              Cancel
+            </Button>
+            <Button onClick={confirmEnable} disabled={enable.isPending || code.length !== 6}>
+              {enable.isPending && <Spinner />}
+              Confirm & enable
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={disableOpen} onOpenChange={setDisableOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Disable two-factor authentication</DialogTitle>
+            <DialogDescription>
+              Enter a current code from your authenticator app to confirm.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="mfa-disable-code">Authentication code</Label>
+            <Input
+              id="mfa-disable-code"
+              inputMode="numeric"
+              placeholder="123456"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDisableOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmDisable}
+              disabled={disable.isPending || code.length !== 6}
+            >
+              {disable.isPending && <Spinner />}
+              Disable
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

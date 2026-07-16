@@ -2,6 +2,9 @@ import { useMutation } from '@tanstack/react-query';
 import type {
   AuthResultDto,
   LoginInput,
+  MfaChallengeDto,
+  MfaSetupDto,
+  MfaVerifyInput,
   RegisterInput,
   UserDto,
   OrganizationDto,
@@ -33,7 +36,23 @@ export function useLogin() {
   const setSession = useAuthStore((s) => s.setSession);
   return useMutation({
     mutationFn: (input: LoginInput) =>
-      api.post<AuthResultDto>('/auth/login', input, { skipOrg: true }),
+      api.post<AuthResultDto | MfaChallengeDto>('/auth/login', input, { skipOrg: true }),
+    onSuccess: (data) => {
+      if ('mfaRequired' in data) return; // second factor still pending
+      setSession({
+        accessToken: data.accessToken,
+        user: data.user,
+        organization: data.organization,
+      });
+    },
+  });
+}
+
+export function useMfaVerify() {
+  const setSession = useAuthStore((s) => s.setSession);
+  return useMutation({
+    mutationFn: (input: MfaVerifyInput) =>
+      api.post<AuthResultDto>('/auth/mfa/verify', input, { skipOrg: true }),
     onSuccess: (data) =>
       setSession({
         accessToken: data.accessToken,
@@ -54,6 +73,28 @@ export function useRegister() {
         user: data.user,
         organization: data.organization,
       }),
+  });
+}
+
+export function useMfaSetup() {
+  return useMutation({
+    mutationFn: () => api.post<MfaSetupDto>('/auth/mfa/setup'),
+  });
+}
+
+export function useMfaEnable() {
+  const patchUser = useAuthStore((s) => s.patchUser);
+  return useMutation({
+    mutationFn: (code: string) => api.post<void>('/auth/mfa/enable', { code }),
+    onSuccess: () => patchUser({ totpEnabled: true }),
+  });
+}
+
+export function useMfaDisable() {
+  const patchUser = useAuthStore((s) => s.patchUser);
+  return useMutation({
+    mutationFn: (code: string) => api.post<void>('/auth/mfa/disable', { code }),
+    onSuccess: () => patchUser({ totpEnabled: false }),
   });
 }
 

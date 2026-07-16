@@ -13,7 +13,7 @@ node -e "console.log('SECRET_ENCRYPTION_KEY='+require('crypto').randomBytes(32).
 docker compose up --build
 ```
 
-- App: http://localhost:8080  ·  n8n: http://localhost:5678  ·  API docs: http://localhost:4000/api/docs
+- App: http://localhost:8080 · n8n: http://localhost:5678 · API docs: http://localhost:4000/api/docs
 - In n8n → **Settings → n8n API** create an API key, set `N8N_API_KEY` in `.env`, then `docker compose up -d api`.
 - Now workflow activation/execution is fully live: creating a workflow in the platform
   creates it in n8n; activating it activates it in n8n; executions are synced back.
@@ -44,6 +44,29 @@ npm run dev --workspace @automationhub/web            # web on :5173
 ```
 
 Then open http://localhost:5173 and sign in with the demo account.
+
+### Adding a real n8n engine without Docker (proven path)
+
+n8n installs and runs fine straight from npm — this gives Option B the full engine loop
+(create → sync → activate → webhook → execution):
+
+```bash
+# 1. Install n8n outside the workspace (it's a large tree — keep it out of the monorepo)
+npm i --prefix .localstack n8n
+
+# 2. n8n's migrations contain UTF-8 characters; on Windows the default Postgres encoding is
+#    WIN1252, so give n8n its own UTF8 database once:
+#    CREATE DATABASE n8ndb WITH ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0;
+
+# 3. Run it against that database (host must be 127.0.0.1 — n8n resolves `localhost` to ::1)
+DB_TYPE=postgresdb DB_POSTGRESDB_HOST=127.0.0.1 DB_POSTGRESDB_DATABASE=n8ndb \
+DB_POSTGRESDB_USER=automationhub DB_POSTGRESDB_PASSWORD=automationhub \
+N8N_ENCRYPTION_KEY=<any-stable-string> N8N_SECURE_COOKIE=false N8N_PORT=5678 \
+node .localstack/node_modules/n8n/bin/n8n start
+
+# 4. First run: create the owner + an API key (UI at :5678, or POST /rest/owner/setup then
+#    POST /rest/api-keys), put the key in .env as N8N_API_KEY and restart the API.
+```
 
 ## Verifying it's live
 

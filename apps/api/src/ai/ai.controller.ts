@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   explainWorkflowSchema,
@@ -12,12 +21,16 @@ import { OrgGuard } from '../common/guards/org.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import type { AuthenticatedUser, OrgContext } from '../common/types/request-context';
 import { AiService } from './ai.service';
+import { KnowledgeService } from './knowledge.service';
 
 @ApiTags('ai')
 @Controller('ai')
 @UseGuards(OrgGuard)
 export class AiController {
-  constructor(private readonly ai: AiService) {}
+  constructor(
+    private readonly ai: AiService,
+    private readonly knowledgeService: KnowledgeService,
+  ) {}
 
   @Post('generate-workflow')
   @HttpCode(HttpStatus.OK)
@@ -44,5 +57,11 @@ export class AiController {
   @ApiOperation({ summary: 'Recent AI usage for the organization' })
   usage(@CurrentOrg() org: OrgContext) {
     return this.ai.usage(org.organizationId);
+  }
+
+  @Get('knowledge')
+  @ApiOperation({ summary: 'Search the workspace knowledge base (RAG index)' })
+  knowledge(@CurrentOrg() org: OrgContext, @Query('q') q?: string) {
+    return this.knowledgeService.retrieve(org.organizationId, q ?? '', 8);
   }
 }

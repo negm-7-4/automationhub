@@ -6,6 +6,8 @@ import {
   AuditAction,
   MembershipRole,
   type LoginInput,
+  type MfaChallengeDto,
+  type MfaVerifyInput,
   type OrganizationDto,
   PlanTier,
   type RegisterInput,
@@ -16,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../common/audit/audit.service';
 import { uniqueSlug } from '../common/utils/slug.util';
 import { toOrganizationDto, toUserDto } from '../common/mappers/user.mapper';
+import { MfaService } from './mfa.service';
 import { TokenService, type RefreshMeta } from './token.service';
 
 export interface OAuthProfile {
@@ -32,6 +35,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly audit: AuditService,
+    private readonly mfa: MfaService,
   ) {}
 
   async register(input: RegisterInput, meta: RefreshMeta) {
@@ -71,7 +75,26 @@ export class AuthService {
     const valid = await argon2.verify(user.passwordHash, input.password);
     if (!valid) throw new UnauthorizedException('Invalid email or password');
 
-    const membership = await this.primaryMembership(user.id);
+    if (user.totpEnabled) {
+      const challenge: MfaChallengeDto = {
+        mfaRequired: true,
+        mfaToken: this.mfa.issueChallengeToken(user.id),
+      };
+      return challenge;
+    }
+
+    return this.completeLogin(user.id, meta);
+  }
+
+  /** Second login step: exchange a valid MFA challenge + TOTP code for a session. */
+  async verifyMfa(input: MfaVerifyInput, meta: RefreshMeta) {
+    const userId = await this.mfa.verifyChallenge(input.mfaToken, input.code);
+    return this.completeLogin(userId, meta);
+  }
+
+  private async completeLogin(userId: string, meta: RefreshMeta) {
+    const membership = await this.primaryMembership(userId);
+    const user = membership.user;
     await this.audit.record({
       action: AuditAction.USER_LOGGED_IN,
       targetType: 'User',
@@ -180,7 +203,14 @@ export class AuthService {
   }
 
   private async buildAuthResult(
-    user: { id: string; email: string; name: string; avatarUrl: string | null; createdAt: Date },
+    user: {
+      id: string;
+      email: string;
+      name: string;
+      avatarUrl: string | null;
+      totpEnabled: boolean;
+      createdAt: Date;
+    },
     organization: {
       id: string;
       name: string;

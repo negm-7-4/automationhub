@@ -20,27 +20,31 @@ workflows in the platform; the platform **creates, updates, activates, deactivat
 corresponding workflows in n8n over its REST API, then **monitors executions** (status, duration,
 failures, retries) and streams live status to the UI over WebSockets.
 
-| Area              | Highlights                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| **Auth**          | Email/password (argon2), JWT access + rotating refresh tokens, Google & GitHub OAuth                   |
-| **Multi-tenancy** | Organizations as tenant root, role-based access (Owner/Admin/Member), tenant-scoped queries, audit log |
-| **Workspace**     | Projects → Folders → Workflows, soft-delete, optimistic versioning + snapshots                         |
-| **n8n engine**    | Full CRUD sync, activate/deactivate, webhook triggers, execution polling via BullMQ, retries           |
-| **Executions**    | History, duration, logs, failure tracking, retry, real-time status via Socket.IO                       |
-| **Security**      | AES-256-GCM secrets, hashed API keys, Helmet, CORS, rate limiting, Zod env validation                  |
+| Area              | Highlights                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Auth**          | Email/password (argon2), JWT access + rotating refresh tokens, Google & GitHub OAuth, TOTP 2FA (MFA)          |
+| **Multi-tenancy** | Organizations as tenant root, role-based access (Owner/Admin/Member), tenant-scoped queries, audit log        |
+| **Workspace**     | Projects → Folders → Workflows, soft-delete, optimistic versioning + snapshots                                |
+| **n8n engine**    | Full CRUD sync, activate/deactivate, webhook triggers, execution polling via BullMQ, retries                  |
+| **Executions**    | History, duration, logs, failure tracking, retry, real-time status via Socket.IO                              |
+| **Security**      | AES-256-GCM secrets, hashed API keys, Helmet, CORS, rate limiting, Zod env validation                         |
 | **Builder**       | Visual React Flow canvas — 37+ connector palette, drag/connect/configure, undo/redo, auto-layout, AI generate |
 | **AI assistant**  | Generate & explain workflows via OpenAI / Claude / Gemini (deterministic template fallback, usage tracking)   |
+| **RAG grounding** | BM25 knowledge index over connectors, templates and the org's own workflows grounds every AI generation       |
 | **Marketplace**   | Curated templates + team-published workflows; one-click instantiate into any project                          |
 | **Billing**       | Stripe Checkout + Customer Portal + signature-verified webhooks; live usage vs plan limits                    |
 | **Notifications** | Persistent + realtime (socket) notifications with bell, toasts, read state                                    |
 | **Observability** | Prometheus /metrics, OTel tracing, Sentry, Grafana + Loki compose profile                                     |
-| **Dashboard**     | Usage stats, success/failure rates, avg duration, 14-day trend chart, recent activity                  |
-| **UX**            | Dark/light mode, command palette (⌘K), skeletons, empty states, Framer Motion, WCAG-minded             |
+| **Dashboard**     | Usage stats, success/failure rates, avg duration, 14-day trend chart, recent activity                         |
+| **UX**            | Dark/light mode, command palette (⌘K), skeletons, empty states, Framer Motion, WCAG-minded                    |
 
-> **Phase 2 shipped.** Visual builder (React Flow), AI assistant (OpenAI/Claude/Gemini), marketplace
-> & templates, Stripe billing, realtime notifications, workflow versioning + restore, audit log
-> viewer, public landing page, and an opt-in observability stack (Prometheus/Grafana/Loki/OTel/
-> Sentry) — all quality gates green.
+> **Phase 3 shipped.** TOTP two-factor auth (QR provisioning, login challenge flow), Playwright E2E
+> suite (real browser against the live stack, wired into CI with a Postgres service), RAG-grounded
+> AI generation (BM25 retrieval over the workspace knowledge base), plus the full n8n loop proven
+> live end-to-end: create → sync → activate → webhook fire → execution → sync-back.
+> Phase 2 shipped visual builder (React Flow), AI assistant (OpenAI/Claude/Gemini), marketplace
+> & templates, Stripe billing, realtime notifications, versioning + restore, audit log viewer,
+> landing page, and the opt-in observability stack — all quality gates green.
 
 ## 🏗️ Monorepo layout
 
@@ -83,6 +87,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 \
 - Raw metrics: **http://localhost:4000/api/metrics**
 
 ## 🧑‍💻 Local development
+
 Follow these steps in order:
 
 ```bash
@@ -110,6 +115,7 @@ npm run dev                 # Starts both api (:4000) and web (:5173). Must be r
 npm run typecheck   # tsc across all workspaces
 npm run lint        # ESLint (flat config)
 npm run test        # Jest (api) + Vitest (web)
+npm run test:e2e    # Playwright — real Chromium against the live stack (apps/web)
 npm run build       # nest build + vite build
 ```
 

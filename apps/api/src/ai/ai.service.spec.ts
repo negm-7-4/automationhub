@@ -1,5 +1,6 @@
 import { AiProvider, workflowGraphSchema } from '@automationhub/shared';
 import { AiService } from './ai.service';
+import { KnowledgeService } from './knowledge.service';
 import type { AppConfig } from '../config/app.config';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AuditService } from '../common/audit/audit.service';
@@ -10,9 +11,10 @@ function makeService(env: Record<string, string> = {}) {
   } as unknown as AppConfig;
   const prisma = {
     aiUsage: { create: jest.fn().mockResolvedValue({}), findMany: jest.fn().mockResolvedValue([]) },
+    workflow: { findMany: jest.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
   const audit = { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
-  return new AiService(config, prisma, audit);
+  return new AiService(config, prisma, audit, new KnowledgeService(prisma));
 }
 
 describe('AiService', () => {
