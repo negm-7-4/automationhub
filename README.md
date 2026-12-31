@@ -13,6 +13,8 @@ real-time execution monitoring, and a premium dashboard.
 
 ---
 
+![AutomationHub: visual workflow builder and execution dashboard](docs/cover.jpg)
+
 ## ✨ What it does
 
 AutomationHub is a multi-tenant control plane on top of a self-hosted n8n engine. Users create
