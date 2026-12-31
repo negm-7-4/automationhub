@@ -27,12 +27,13 @@
     "db:deploy": "npm run db:deploy --workspace @automationhub/api",
     "db:seed": "npm run db:seed --workspace @automationhub/api",
     "db:studio": "npm run db:studio --workspace @automationhub/api",
-    "prepare": "husky"
+    "prepare": "husky || true"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.0",
     "@commitlint/config-conventional": "^19.6.0",
     "dotenv-cli": "^11.0.0",
+    "embedded-postgres": "^18.4.0-beta.17",
     "husky": "^9.1.7",
     "lint-staged": "^15.3.0",
     "prettier": "^3.4.2",
@@ -50,8 +51,7 @@
       "prettier --write"
     ]
   },
-  "dependencies": {
-    "@embedded-postgres/windows-x64": "^18.4.0-beta.17",
-    "embedded-postgres": "^18.4.0-beta.17"
+  "optionalDependencies": {
+    "@embedded-postgres/windows-x64": "^18.4.0-beta.17"
   }
 }
