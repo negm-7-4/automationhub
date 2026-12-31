@@ -22,7 +22,7 @@ RUN npm ci
 
 COPY packages ./packages
 COPY apps/web ./apps/web
-RUN npm run build --workspace @automationhub/web
+RUN npm run build --workspace @automationhub/shared && npm run build --workspace @automationhub/web
 
 # --- Runtime -------------------------------------------------------------
 FROM nginx:1.27-alpine AS runner
